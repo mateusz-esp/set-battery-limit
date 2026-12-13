@@ -108,4 +108,4 @@ sudo systemctl daemon-reload
 
 ## License
 
-MIT
+Apache-2.0
