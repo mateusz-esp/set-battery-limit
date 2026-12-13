@@ -7,7 +7,7 @@ Dzięki temu limit ładowania (np. 60–80%) działa również po restarcie —
 skrypt tworzy usługę systemd, która przywraca wartość przy każdym starcie
 systemu, w tym po wybudzeniu ze suspend/hibernacji.
 
-## ⚠️ Ostrzeżenia
+##  Ostrzeżenia
 
 - **Skrypt wymaga uprawnień roota** i zapisuje bezpośrednio do rejestru EC.
   Nieprawidłowa wartość lub brak compatybilności sprzętu może prowadzić do
@@ -31,3 +31,10 @@ systemu, w tym po wybudzeniu ze suspend/hibernacji.
 
 ```bash
 sudo python3 battery_limit.py
+
+## Usunięcie
+
+```bash
+sudo systemctl disable --now battery-limit.service
+sudo rm /etc/systemd/system/battery-limit.service
+sudo systemctl daemon-reload
