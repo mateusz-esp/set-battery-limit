@@ -31,6 +31,7 @@ systemu, w tym po wybudzeniu ze suspend/hibernacji.
 
 ```bash
 sudo python3 battery_limit.py
+```
 
 ## Usunięcie
 
