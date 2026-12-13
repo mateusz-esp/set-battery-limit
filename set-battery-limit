@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+import os
+import sys
+import subprocess
+
+SERVICE_PATH = "/etc/systemd/system/battery-limit.service"
+EC_PATH = "/sys/kernel/debug/ec/ec0/io"
+REGISTER = 0x05
+
+def ensure_root():
+    if os.geteuid() != 0:
+        print("[!] Ten skrypt wymaga uprawnień roota. Uruchamiam z sudo...")
+        os.execvp("sudo", ["sudo", "python3"] + sys.argv)
+
+def ensure_ec_module():
+    subprocess.run(["modprobe", "ec_sys", "write_support=1"], check=False)
+
+def write_ec(value):
+    ensure_ec_module()
+    try:
+        with open(EC_PATH, "r+b") as f:
+            f.seek(REGISTER)
+            f.write(bytes([value]))
+        return True
+    except Exception as e:
+        print(f"[ERROR] Błąd zapisu do rejestru EC: {e}")
+        return False
+
+def setup_systemd_service(percent):
+    service_content = f"""[Unit]
+Description=Utrzymanie limitu baterii ({percent}%) dla Gigabyte EC
+After=multi-user.target suspend.target hibernate.target hybrid-sleep.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -c 'import subprocess; subprocess.run(["modprobe", "ec_sys", "write_support=1"]); open("{EC_PATH}", "r+b").seek({REGISTER}) or open("{EC_PATH}", "r+b").write(bytes([{percent}]))'
+
+[Install]
+WantedBy=multi-user.target suspend.target hibernate.target hybrid-sleep.target
+"""
+    with open(SERVICE_PATH, "w") as f:
+        f.write(service_content)
+    
+    subprocess.run(["systemctl", "daemon-reload"], check=True)
+    subprocess.run(["systemctl", "enable", "battery-limit.service"], check=True)
+
+def main():
+    ensure_root()
+    
+    print("=" * 45)
+    print("   Gigabyte EC Battery Limit Control (A18)")
+    print("=" * 45)
+    
+    # Odczyt bieżącego progu
+    ensure_ec_module()
+    current_val = "Nieznany"
+    try:
+        with open(EC_PATH, "rb") as f:
+            f.seek(REGISTER)
+            current_val = f.read(1)[0]
+    except Exception:
+        pass
+        
+    print(f"Aktualnie ustawiony próg w EC: {current_val}%\n")
+    
+    try:
+        user_input = input("Wprowadź nowy limit ładowania w % (np. 60, 80, 100): ").strip()
+        val = int(user_input)
+        if not (20 <= val <= 100):
+            print("[!] Wprowadź wartość z przedziału 20-100.")
+            sys.exit(1)
+    except ValueError:
+        print("[!] Nieprawidłowa wartość.")
+        sys.exit(1)
+
+    print(f"\n[1/2] Zapisuję wartość {val}% (0x{val:02X}) bezpośrednio do rejestru EC (0x05)...")
+    if write_ec(val):
+        print("  -> Zapis zakończony pomyślnie.")
+    
+    print(f"[2/2] Zapisuję usługę systemd, aby limit {val}% działał po każdym restarcie...")
+    setup_systemd_service(val)
+    print("  -> Usługa battery-limit.service została zaktualizowana i włączona.")
+    
+    print("\nGotowe! Limit został wprowadzony i utrwalony w systemie.")
+
+if __name__ == "__main__":
+    main()
